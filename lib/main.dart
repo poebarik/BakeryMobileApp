@@ -1,54 +1,87 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
-import 'package:provider/provider.dart'; // Импортируем пакет provider
-import 'models/cake_model.dart';
+
+import 'bloc/catalog_bloc.dart';
 import 'services/api_service.dart';
+import 'models/cake_model.dart';
+import 'screens/catalog_screen.dart';
 import 'screens/layer_selection.dart';
 
 void main() {
-  runApp(const CakeBuilderApp());
+  runApp(MyApp());
 }
 
-class CakeBuilderApp extends StatelessWidget {
-  const CakeBuilderApp({Key? key}) : super(key: key);
+class MyApp extends StatelessWidget {
+  final ApiService apiService = ApiService(client: http.Client());
+
+  MyApp({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Cake Builder',
-      theme: ThemeData(
-        primarySwatch: Colors.pink,
-        scaffoldBackgroundColor: Colors.pink[50],
-        appBarTheme: AppBarTheme(
-          backgroundColor: Colors.pink[50],
-          foregroundColor: Colors.pink,
-          elevation: 0,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => CakeModel()),
+        BlocProvider(
+          create: (_) => CatalogBloc(apiService: apiService)..add(LoadProducts()),
         ),
-        colorScheme: ColorScheme.fromSwatch(
+      ],
+      child: MaterialApp(
+        title: 'Кондитерская',
+        theme: ThemeData(
           primarySwatch: Colors.pink,
-          backgroundColor: Colors.pink[50],
+          fontFamily: 'Roboto',
         ),
-        fontFamily: 'Roboto',
-      ),
-      home: ChangeNotifierProvider(
-        create: (context) => CakeModel(), // Теперь с параметром context
-        child: const CakeBuilderHome(),
+        debugShowCheckedModeBanner: false,
+        home: HomeSwitcher(apiService: apiService),
       ),
     );
   }
 }
 
-class CakeBuilderHome extends StatelessWidget {
-  const CakeBuilderHome({Key? key}) : super(key: key);
+/// Экран выбора между каталогом и конструктором
+class HomeSwitcher extends StatelessWidget {
+  final ApiService apiService;
+  const HomeSwitcher({Key? key, required this.apiService}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    final cakeModel = Provider.of<CakeModel>(context);
-    final apiService = ApiService(client: http.Client());
+    final cakeModel = Provider.of<CakeModel>(context, listen: false);
 
-    return LayerSelectionScreen(
-      cakeModel: cakeModel,
-      apiService: apiService,
+    return Scaffold(
+      appBar: AppBar(title: Text('Кондитерская')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ElevatedButton(
+              child: Text('Перейти в Каталог'),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => CatalogScreen()),
+                );
+              },
+            ),
+            SizedBox(height: 16),
+            ElevatedButton(
+              child: Text('Конструктор Торта'),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => LayerSelectionScreen(
+                      cakeModel: cakeModel,
+                      apiService: apiService,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
